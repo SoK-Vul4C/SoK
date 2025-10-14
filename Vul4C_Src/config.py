@@ -1,6 +1,7 @@
 import configparser
 import os
 from os.path import normpath, expanduser
+from pathlib import Path
 
 
 def get_config(section: str, config_name: str, default: str = "") -> str:

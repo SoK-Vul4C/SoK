@@ -257,39 +257,17 @@ def apply(project_dir: str, patch_path: str) -> None:
 
 
 
-def test(project_dir: str, suffix: str = None) -> dict:
+def test(project_dir: str, suffix: str = None, log_file: str = None) -> dict:
 
     vul = Vulnerability.from_json(project_dir)
 
-    assert vul["test_command"] is not None and vul["test_command"] != "", f"No test command found for {vul.vul_id}"
-    assert (vul["compile_command"] is not None and vul["compile_command"] != ""), f"No build command found for {vul.vul_id}"
-
-    test_cmd = vul["test_command"]
+    test_cmd = ["make check"]
     logger.debug(test_cmd)
-    
 
-    # env = utils.get_java_home_env(vul.compliance_level)
-
-    #if clean:
-    #    utils.clean_build(project_dir, vul.build_system, env)
-    #logger.info("getting compile command...")
-    compile_cmd = vul["compile_command"]
-    logger.debug(compile_cmd)
-
-    log_path = os.path.join(project_dir, VUL4C_OUTPUT, utils.suffix_filename("compile.log", suffix))
-    log_output = open(log_path, "w", encoding="utf-8", errors="replace") if LOG_TO_FILE else subprocess.DEVNULL
-    work_dir = os.path.join(project_dir, "source")
-
-    logger.info("Compiling...")
-    for cmd in compile_cmd:
-        subprocess.run(cmd,
-                    shell=True,
-                    stdout=log_output,
-                    stderr=subprocess.STDOUT,
-                    cwd=work_dir,
-                    check=True)
-    
-    log_path = os.path.join(project_dir, VUL4C_OUTPUT, utils.suffix_filename("testing.log", suffix))
+    if log_file is not None:
+        log_path = os.path.join(project_dir, VUL4C_OUTPUT, utils.suffix_filename(log_file, suffix))
+    else:
+        log_path = os.path.join(project_dir, VUL4C_OUTPUT, utils.suffix_filename("testing.log", suffix))
     log_output = open(log_path, "w", encoding="utf-8", errors="replace") if LOG_TO_FILE else subprocess.DEVNULL
     work_dir = os.path.join(project_dir, "source")
 
@@ -309,15 +287,60 @@ def test(project_dir: str, suffix: str = None) -> dict:
         # 打印到终端（logger）
         logger.info(result.stdout)
 
+def extract_test_stats(output):
+    """从测试输出中提取统计信息"""
+    stats = {}
+    
+    patterns = {
+        'total': r'# TOTAL: (\d+)',
+        'pass': r'# PASS:  (\d+)', 
+        'skip': r'# SKIP:  (\d+)',
+        'xfail': r'# XFAIL: (\d+)',
+        'fail': r'# FAIL:  (\d+)',
+        'xpass': r'# XPASS: (\d+)',
+        'error': r'# ERROR: (\d+)'
+    }
+    
+    for key, pattern in patterns.items():
+        match = re.search(pattern, output)
+        stats[key] = int(match.group(1)) if match else 0
+    
+    return stats
 
-def reproduce(project_dir: str, suffix: str = None) -> dict:
+def validate(project_dir: str, patch_path: str, suffix: str = None) -> dict:
+    #vul = Vulnerability.from_json(project_dir)
+    
+    build(project_dir)
+    reproduce(project_dir, log_file="reproduce_old.log")
+    test(project_dir, log_file="test_old.log")
+    apply(project_dir, patch_path)
+    build(project_dir)
+    reproduce(project_dir, log_file="reproduce_new.log")
+    test(project_dir, log_file="test_new.log")
+    with open(os.path.join(project_dir, VUL4C_OUTPUT, "test_old.log"), 'r', encoding='utf-8') as file:
+        stats_old = extract_test_stats(file.read())
+    with open(os.path.join(project_dir, VUL4C_OUTPUT, "test_new.log"), 'r', encoding='utf-8') as file:
+        stats_new = extract_test_stats(file.read())
+
+    if stats_old == stats_new:
+        print("Patch did not change test results.")
+    else:
+        print("Patch changed test results.")
+
+
+
+
+def reproduce(project_dir: str, suffix: str = None, log_file: str = None) -> dict:
 
     vul = Vulnerability.from_json(project_dir)
 
     assert vul["test_command"] is not None and vul["test_command"] != "", f"No test command found for {vul.vul_id}"
     test_cmd = vul["test_command"]
     logger.debug(test_cmd)
-    log_path = os.path.join(project_dir, VUL4C_OUTPUT, utils.suffix_filename("testing.log", suffix))
+    if log_file is not None:
+        log_path = os.path.join(project_dir, VUL4C_OUTPUT, utils.suffix_filename(log_file, suffix))
+    else:
+        log_path = os.path.join(project_dir, VUL4C_OUTPUT, utils.suffix_filename("reproducing.log", suffix))
     log_output = open(log_path, "w", encoding="utf-8", errors="replace") if LOG_TO_FILE else subprocess.DEVNULL
     work_dir = os.path.join(project_dir, "source")
     logger.info(f"Running tests...")

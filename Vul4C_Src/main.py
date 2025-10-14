@@ -54,6 +54,13 @@ def vul4c_test(args):
     except subprocess.CalledProcessError:
         raise RuntimeError("Testing failed!")
 
+@utils.log_frame("VALIDATE")
+def vul4c_validate(args):
+    try:
+        vul4c.validate(args.outdir, args.patch)
+    except subprocess.CalledProcessError:
+        raise RuntimeError("Validating failed!")
+
 
 @utils.log_frame("APPLY")
 def vul4c_apply(args):
@@ -111,10 +118,19 @@ def main(args=None):
 
     # TEST
     test_parser = sub_parsers.add_parser('test',
-                                         help="Compile and exploit the checked out vulnerability.")
+                                         help="Test the checked out vulnerability.")
     test_parser.add_argument("-d", "--outdir", type=str,
                              help="The directory to which the vulnerability was checked out.", required=True)
     test_parser.set_defaults(func=vul4c_test)
+
+    # VALIDATE
+    validate_parser = sub_parsers.add_parser('validate',
+                                         help="Exploit and test the checked out vulnerability and the patched vulnerability.")
+    validate_parser.add_argument("-d", "--outdir", type=str,
+                             help="The directory to which the vulnerability was checked out.", required=True)
+    validate_parser.add_argument("-p", "--patch", type=str,
+                             help="Patch path to apply.", required=True)
+    validate_parser.set_defaults(func=vul4c_validate)
 
     # APPLY
     apply_parser = sub_parsers.add_parser('apply',
