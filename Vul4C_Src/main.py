@@ -42,7 +42,10 @@ def vul4c_checkout(args):
 @utils.log_frame("COMPILE")
 def vul4c_compile(args):
     try:
-        vul4c.build(args.outdir, clean=args.clean)
+        if args.no_flags:
+            vul4c.build_no_flag(args.outdir)
+        else:
+            vul4c.build(args.outdir, clean=args.clean)
     except subprocess.CalledProcessError:
         raise RuntimeError("Compile failed!")
 
@@ -64,7 +67,12 @@ def vul4c_validate(args):
 
 @utils.log_frame("APPLY")
 def vul4c_apply(args):
-    vul4c.apply(args.outdir, args.patch)
+    if args.git:
+        # 调用 apply_git 函数
+        vul4c.apply_git(args.outdir, args.patch)
+    else:
+        # 调用原有的 apply 函数
+        vul4c.apply(args.outdir, args.patch)
 
 
 @utils.log_frame("REPRODUCE")
@@ -114,6 +122,8 @@ def main(args=None):
                                 help="The directory to which the vulnerability was checked out.", required=True)
     compile_parser.add_argument("-c", "--clean", action="store_true",
                                 help="Clean the project before compiling.")
+    compile_parser.add_argument("--no-flags", action="store_true",
+                            help="Compile without flags.")
     compile_parser.set_defaults(func=vul4c_compile)
 
     # TEST
@@ -139,6 +149,8 @@ def main(args=None):
                               help="The directory to which the vulnerability was checked out.", required=True)
     apply_parser.add_argument("-p", "--patch", type=str,
                               help="Patch path to apply.", required=True)
+    apply_parser.add_argument("-g", "--git", action="store_true",
+                              help="Use git apply instead of patch command.")
     apply_parser.set_defaults(func=vul4c_apply)
 
     # REPRODUCE

@@ -184,12 +184,52 @@ def build(project_dir: str, suffix: str = None, clean: bool = False) -> None:
         if cmd.startswith("cd"):
             work_dir = os.path.join(work_dir, cmd.split(" ")[-1])
             continue
-        subprocess.run(cmd,
-                    shell=True,
-                    stdout=log_output,
-                    stderr=subprocess.STDOUT,
-                    cwd=work_dir,
-                    check=True)
+        if cmd == "make clean":
+            subprocess.run(cmd,
+                        shell=True,
+                        stdout=log_output,
+                        stderr=subprocess.STDOUT,
+                        cwd=work_dir)
+        else:
+            subprocess.run(cmd,
+                        shell=True,
+                        stdout=log_output,
+                        stderr=subprocess.STDOUT,
+                        cwd=work_dir,
+                        check=True)
+
+def build_no_flag(project_dir: str, suffix: str = None, clean: bool = False) -> None:
+
+    vul = Vulnerability.from_json(project_dir)
+
+    assert (vul["compile_command_no_flags"] is not None and vul["compile_command_no_flags"] != ""), f"No build command found for {vul.vul_id}"
+
+    compile_cmd = vul["compile_command_no_flags"]
+    logger.debug(compile_cmd)
+
+    log_path = os.path.join(project_dir, VUL4C_OUTPUT, utils.suffix_filename("compile.log", suffix))
+    log_output = open(log_path, "w", encoding="utf-8") if LOG_TO_FILE else subprocess.DEVNULL
+    work_dir = os.path.join(project_dir, "source")
+    #work_dir = project_dir
+
+    logger.info("Compiling...")
+    for cmd in compile_cmd:
+        if cmd.startswith("cd"):
+            work_dir = os.path.join(work_dir, cmd.split(" ")[-1])
+            continue
+        if cmd == "make clean":
+            subprocess.run(cmd,
+                        shell=True,
+                        stdout=log_output,
+                        stderr=subprocess.STDOUT,
+                        cwd=work_dir)
+        else:
+            subprocess.run(cmd,
+                        shell=True,
+                        stdout=log_output,
+                        stderr=subprocess.STDOUT,
+                        cwd=work_dir,
+                        check=True)
 
 
 def apply(project_dir: str, patch_path: str) -> None:
@@ -255,7 +295,18 @@ def apply(project_dir: str, patch_path: str) -> None:
     with open(output_path, 'w') as f:
         f.writelines(patched_lines)
 
+def apply_git(project_dir: str, patch_path: str) -> None:
 
+    vul = Vulnerability.from_json(project_dir)
+
+    assert os.path.exists(patch_path), f"Patch file {patch_path} does not exist!"
+    project_path = vul["file_name"]
+    project_path = os.path.join(project_dir, "source")
+
+    logger.info(f"Applying patch using git apply...")
+
+    subprocess.run(["git", "apply", patch_path], cwd=project_path, check=True)
+    
 
 def test(project_dir: str, suffix: str = None, log_file: str = None) -> dict:
 

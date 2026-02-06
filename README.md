@@ -88,7 +88,7 @@ Here is the statistics of Vul4C.
 
 #### 2.2.1 Start
 
-Since our benchmark consists of multiple projects, each with distinct compilation environment requirements, we highly recommend using our pre-configured Docker image: `vul4c/vul4c:3.0`. 
+Since our benchmark consists of multiple projects, each with distinct compilation environment requirements, we highly recommend using our pre-configured Docker image: `vul4c/vul4c:4.0`. 
 
 #### 2.2.2 Command
 
@@ -115,6 +115,9 @@ Take `CVE-2017-7607` as example, its usage is as follows:
 
 3. To compile the checked out vulnerability, use the command:  
    `vul4c compile -d /root/test/CVE-2017-7607`  
+   To run the exploit, we added the sanitizer options during compilation, which may cause errors when executing tests. If you want to run the test suite, you can add the `--no-flags` option:
+
+   `vul4c compile -d /root/test/CVE-2017-7607 --no-flags`
 
 4. To exploit the checked out vulnerability, use the command:  
    `vul4c reproduce -d /root/test/CVE-2017-9038`  
@@ -138,6 +141,9 @@ Take `CVE-2017-7607` as example, its usage is as follows:
             while ((chain[inner++] & 1) == 0);
  
    ```
+   We also provide the `git apply` method. Use it by adding the `-g` parameter. When using this method, please ensure your patch file conforms to the standard git format:
+   
+   `vul4c apply -d /root/test/CVE-2017-9038 -p patch.diff -g`
 6. To compare the exploit and test results of the checked out vulnerability before and after patching, use the command:
 
     `vul4c validate -d /root/test/CVE-2017-7607 -p /home/SoK-main/Vul4C-Benchmark/elfutils/CVE-2017-7607/CVE-2017-7607_CWE-125_readelf.c.diff`
